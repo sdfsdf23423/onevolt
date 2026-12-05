@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>OneVolt</title>
+    <link rel="icon" type="image/png" href="assets/icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #EDE8DF;
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #1F2421;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .panel-card {
+            background: rgba(252, 250, 246, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 2px solid #1F2421;
+            box-shadow: 0 8px 0 #1F2421;
+        }
+        .btn-tactile {
+            background: #1F2421;
+            color: #FCFAF6;
+            border: 2px solid #1F2421;
+            box-shadow: 0 5px 0 #D93829;
+            transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+        }
+        .btn-tactile:hover {
+            background: #2C332F;
+        }
+        .btn-tactile:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #D93829;
+        }
+        .btn-secondary {
+            background: #FCFAF6;
+            color: #1F2421;
+            border: 2px solid #1F2421;
+            box-shadow: 0 4px 0 #1F2421;
+            transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+        }
+        .btn-secondary:hover {
+            background: #F3EFE6;
+        }
+        .btn-secondary:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1F2421;
+        }
+        .skin-chip {
+            border: 2px solid #1F2421;
+            background: #F7F4EC;
+            transition: transform 0.1s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .skin-chip[data-selected="true"] {
+            background: #1F2421;
+            color: #FCFAF6;
+            box-shadow: 0 3px 0 #1E8E5A;
+        }
+        .skin-chip[data-selected="false"]:hover {
+            background: #EFECE3;
+        }
+        .toggle-track {
+            width: 48px;
+            height: 28px;
+            border: 2px solid #1F2421;
+            background: #DED8CC;
+            transition: background-color 0.18s ease;
+        }
+        .toggle-track[data-on="true"] {
+            background: #1E8E5A;
+        }
+        .toggle-thumb {
+            width: 20px;
+            height: 20px;
+            background: #FCFAF6;
+            border: 2px solid #1F2421;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .toggle-track[data-on="true"] .toggle-thumb {
+            transform: translateX(20px);
+        }
+        .hud-pill {
+            background: rgba(252, 250, 246, 0.9);
+            border: 2px solid #1F2421;
+            box-shadow: 0 3px 0 #1F2421;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+    <!-- Игровой 3D-векторный холст -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Верхняя панель показателей -->
+    <div id="hudTop" class="fixed top-0 left-0 right-0 z-10 p-4 sm:p-6 flex items-start justify-between pointer-events-none hidden">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <button id="hudMenuBtn" type="button" aria-label="В главное меню"
+                class="hud-pill pointer-events-auto rounded-xl px-3 py-2 flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#1F2421] hover:bg-[#F3EFE6] active:translate-y-0.5 transition cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                <span>Меню</span>
+            </button>
+            <div class="hud-pill rounded-xl px-3.5 py-2 flex items-center gap-2.5">
+                <span class="text-xs sm:text-sm font-semibold text-[#5C635E]">Раунд</span>
+                <span id="hudRound" class="font-mono-num text-base sm:text-lg font-bold text-[#1F2421]">1</span>
+            </div>
+            <div class="hud-pill rounded-xl px-3.5 py-2 flex items-center gap-2.5">
+                <span class="text-xs sm:text-sm font-semibold text-[#5C635E]">Рекорд</span>
+                <span id="hudBest" class="font-mono-num text-base sm:text-lg font-bold text-[#1F2421]">0</span>
+            </div>
+            <div id="reactionBadge" class="hud-pill rounded-xl px-3.5 py-2 hidden items-center gap-2">
+                <span class="text-xs sm:text-sm font-semibold text-[#5C635E]">Реакция</span>
+                <span id="hudReaction" class="font-mono-num text-sm sm:text-base font-bold text-[#1E8E5A]">0 мс</span>
+            </div>
+        </div>
+
+        <button id="soundToggleBtn" type="button" aria-label="Переключить звук"
+            class="hud-pill pointer-events-auto rounded-xl p-2.5 sm:px-3.5 sm:py-2 flex items-center gap-2 text-sm font-bold text-[#1F2421] hover:bg-[#F3EFE6] active:translate-y-0.5 transition cursor-pointer">
+            <svg id="soundIconOn" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="soundIconOff" class="w-5 h-5 hidden text-[#D93829]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+            <span id="soundLabel" class="hidden sm:inline">Звук вкл</span>
+        </button>
+    </div>
+
+    <!-- Подсказка управления внизу экрана во время игры -->
+    <div id="bottomHint" class="fixed bottom-4 left-0 right-0 z-10 px-4 flex justify-center pointer-events-none transition-opacity duration-200 hidden">
+        <div class="hud-pill rounded-full px-4 py-1.5 text-xs sm:text-sm font-semibold text-[#3C423E] text-center">
+            Нажмите экран, кликните мышью или нажмите пробел, когда штекер напротив разъема
+        </div>
+    </div>
+
+    <!-- Оверлей перерыва ровно 3 секунды между раундами -->
+    <div id="breakOverlay" class="fixed inset-x-0 top-20 sm:top-24 z-10 flex justify-center px-4 pointer-events-none hidden">
+        <div class="panel-card rounded-2xl px-6 py-4 text-center max-w-sm w-full">
+            <div class="text-sm font-bold text-[#1E8E5A] mb-1">Зарядка пошла!</div>
+            <div class="text-xs sm:text-sm font-medium text-[#5C635E] mb-2">Следующий раунд быстрее. Перерыв:</div>
+            <div class="flex items-baseline justify-center gap-1.5">
+                <span id="breakTimerText" class="font-mono-num text-3xl sm:text-4xl font-bold text-[#1F2421]">3.0</span>
+                <span class="text-sm font-bold text-[#5C635E]">сек</span>
+            </div>
+            <div class="w-full h-2 bg-[#E3DDD2] rounded-full overflow-hidden mt-3 border border-[#1F2421]">
+                <div id="breakProgressBar" class="h-full bg-[#1E8E5A] w-full transition-none"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Главное меню поверх живой 3D-сцены -->
+    <div id="startOverlay" class="fixed inset-0 z-20 flex items-center justify-center p-4 bg-[#EDE8DF]/35 backdrop-blur-[1.5px]">
+        <div class="panel-card rounded-3xl p-6 sm:p-8 max-w-md w-full text-center">
+            <!-- Иконка и название OneVolt -->
+            <div class="flex items-center justify-center gap-3.5 mb-5">
+                <div class="w-14 h-14 rounded-2xl bg-[#1F2421] border-2 border-[#1F2421] overflow-hidden flex items-center justify-center shadow-[0_3px_0_#D93829] shrink-0">
+                    <img src="assets/icon.png" alt="OneVolt" class="w-full h-full object-cover"
+                         onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+                    <svg class="w-7 h-7 text-[#FCFAF6] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 4 14 12 14 11 22 20 10 12 10 13 2" fill="#D93829" stroke="#FCFAF6" stroke-width="1.8"></polygon>
+                    </svg>
+                </div>
+                <div class="text-left">
+                    <div class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1F2421] leading-none">
+                        OneVolt
+                    </div>
+                    <div class="text-xs font-semibold text-[#5C635E] mt-1">
+                        Остался 1% заряда
+                    </div>
+                </div>
+            </div>
+
+            <!-- Плашка лучшего рекорда -->
+            <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#F3EFE6] border-2 border-[#1F2421] mb-6">
+                <svg class="w-4 h-4 text-[#1E8E5A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+                    <path d="M4 22h16"></path>
+                    <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+                    <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+                    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+                </svg>
+                <span class="text-xs sm:text-sm font-bold text-[#1F2421]">Лучший рекорд:</span>
+                <span id="menuBestValue" class="font-mono-num text-sm sm:text-base font-extrabold text-[#1E8E5A]">0</span>
+            </div>
+
+            <!-- Три основные кнопки главного меню -->
+            <div class="flex flex-col gap-3">
+                <button id="startBtn" type="button" class="btn-tactile w-full py-3.5 px-6 rounded-2xl text-base sm:text-lg font-extrabold flex items-center justify-center gap-2.5 cursor-pointer">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                        <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                    </svg>
+                    <span>Играть</span>
+                </button>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="openSkinsBtn" type="button" class="btn-secondary py-3 px-4 rounded-2xl text-sm sm:text-base font-bold flex items-center justify-center gap-2 cursor-pointer">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                            <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                        </svg>
+                        <span>Скины</span>
+                    </button>
+
+                    <button id="openSettingsBtn" type="button" class="btn-secondary py-3 px-4 rounded-2xl text-sm sm:text-base font-bold flex items-center justify-center gap-2 cursor-pointer">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                        <span>Настройки</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Экран выбора скинов с живым 3D-превью на фоне -->
+    <div id="skinsOverlay" class="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 pointer-events-none hidden">
+        <!-- Верхняя плашка заголовка скинов -->
+        <div class="w-full max-w-2xl mx-auto flex items-center justify-between pointer-events-auto">
+            <div class="hud-pill rounded-2xl px-4 py-2.5 flex items-center gap-2.5">
+                <svg class="w-5 h-5 text-[#1F2421]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                    <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                </svg>
+                <span class="text-base sm:text-lg font-extrabold text-[#1F2421]">Мастерская скинов</span>
+            </div>
+
+            <button id="closeSkinsBtn" type="button" class="btn-secondary rounded-2xl px-4 py-2.5 text-sm font-extrabold flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span>Готово</span>
+            </button>
+        </div>
+
+        <!-- Нижняя тактильная панель выбора скинов (оставляет центр экрана открытым для 3D-модели) -->
+        <div class="w-full max-w-2xl mx-auto panel-card rounded-3xl p-4 sm:p-5 pointer-events-auto max-h-[52vh] overflow-y-auto">
+            <div class="space-y-4">
+                <!-- Категория 1: Корпус телефона -->
+                <div>
+                    <div class="text-xs font-bold text-[#5C635E] mb-2">Корпус смартфона</div>
+                    <div id="phoneSkinList" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+                </div>
+
+                <!-- Категория 2: Кабель и штекер -->
+                <div>
+                    <div class="text-xs font-bold text-[#5C635E] mb-2">Кабель и штекер</div>
+                    <div id="cableSkinList" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+                </div>
+
+                <!-- Категория 3: Стол и коврик -->
+                <div>
+                    <div class="text-xs font-bold text-[#5C635E] mb-2">Рабочий стол и коврик</div>
+                    <div id="deskSkinList" class="grid grid-cols-3 gap-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Экран настроек -->
+    <div id="settingsOverlay" class="fixed inset-0 z-20 flex items-center justify-center p-4 bg-[#EDE8DF]/45 backdrop-blur-[2px] hidden">
+        <div class="panel-card rounded-3xl p-6 sm:p-7 max-w-md w-full">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-6 h-6 text-[#1F2421]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-[#1F2421]">Настройки</h2>
+                </div>
+                <button id="closeSettingsTopBtn" type="button" aria-label="Закрыть настройки"
+                    class="w-9 h-9 rounded-xl border-2 border-[#1F2421] bg-[#F3EFE6] hover:bg-[#E7E1D4] flex items-center justify-center cursor-pointer">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-3.5 mb-6">
+                <!-- Звуковые эффекты -->
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F5F1E8] border-2 border-[#1F2421]">
+                    <div>
+                        <div class="text-sm font-bold text-[#1F2421]">Звуковые эффекты</div>
+                        <div class="text-xs text-[#5C635E]">Тиканье таймера и сигнал зарядки</div>
+                    </div>
+                    <button id="settingSoundToggle" type="button" class="toggle-track rounded-full p-0.5 flex items-center cursor-pointer" data-on="true">
+                        <span class="toggle-thumb rounded-full block"></span>
+                    </button>
+                </div>
+
+                <!-- Тряска камеры -->
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F5F1E8] border-2 border-[#1F2421]">
+                    <div>
+                        <div class="text-sm font-bold text-[#1F2421]">Тряска камеры</div>
+                        <div class="text-xs text-[#5C635E]">Импульс при ударе и подключении</div>
+                    </div>
+                    <button id="settingShakeToggle" type="button" class="toggle-track rounded-full p-0.5 flex items-center cursor-pointer" data-on="true">
+                        <span class="toggle-thumb rounded-full block"></span>
+                    </button>
+                </div>
+
+                <!-- Подсказка управления -->
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F5F1E8] border-2 border-[#1F2421]">
+                    <div>
+                        <div class="text-sm font-bold text-[#1F2421]">Подсказка управления</div>
+                        <div class="text-xs text-[#5C635E]">Нижняя панель во время раунда</div>
+                    </div>
+                    <button id="settingHintToggle" type="button" class="toggle-track rounded-full p-0.5 flex items-center cursor-pointer" data-on="true">
+                        <span class="toggle-thumb rounded-full block"></span>
+                    </button>
+                </div>
+
+                <!-- Виброотклик -->
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F5F1E8] border-2 border-[#1F2421]">
+                    <div>
+                        <div class="text-sm font-bold text-[#1F2421]">Виброотклик</div>
+                        <div class="text-xs text-[#5C635E]">Тактильная отдача на смартфонах</div>
+                    </div>
+                    <button id="settingVibrateToggle" type="button" class="toggle-track rounded-full p-0.5 flex items-center cursor-pointer" data-on="true">
+                        <span class="toggle-thumb rounded-full block"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Сброс рекорда с двухэтапным подтверждением -->
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button id="resetRecordBtn" type="button"
+                    class="flex-1 py-3 px-4 rounded-2xl border-2 border-[#1F2421] bg-[#FBEAE8] hover:bg-[#F7D7D4] text-[#D93829] text-sm font-extrabold cursor-pointer transition">
+                    Сбросить рекорд
+                </button>
+                <button id="closeSettingsBtn" type="button"
+                    class="btn-tactile flex-1 py-3 px-5 rounded-2xl text-sm font-extrabold cursor-pointer">
+                    Назад в меню
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Экран проигрыша (Телефон разрядился) -->
+    <div id="gameOverOverlay" class="fixed inset-0 z-20 flex items-center justify-center p-4 bg-[#1F2421]/35 backdrop-blur-[3px] hidden">
+        <div class="panel-card rounded-3xl p-6 sm:p-8 max-w-md w-full text-center">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#FBEAE8] border-2 border-[#1F2421] text-[#D93829] font-mono-num font-bold text-lg mb-3">
+                0%
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-[#1F2421] mb-1.5">
+                Телефон разрядился
+            </h2>
+            <p id="gameOverReason" class="text-sm text-[#5C635E] mb-6">
+                Экран погас до подключения кабеля.
+            </p>
+
+            <div class="grid grid-cols-3 gap-2.5 mb-6">
+                <div class="rounded-2xl bg-[#F5F1E8] border-2 border-[#1F2421] p-3">
+                    <div class="text-xs font-semibold text-[#5C635E] mb-1">Раунд</div>
+                    <div id="finalRound" class="font-mono-num text-xl font-bold text-[#1F2421]">1</div>
+                </div>
+                <div class="rounded-2xl bg-[#F5F1E8] border-2 border-[#1F2421] p-3">
+                    <div class="text-xs font-semibold text-[#5C635E] mb-1">Рекорд</div>
+                    <div id="finalBest" class="font-mono-num text-xl font-bold text-[#1E8E5A]">0</div>
+                </div>
+                <div class="rounded-2xl bg-[#F5F1E8] border-2 border-[#1F2421] p-3">
+                    <div class="text-xs font-semibold text-[#5C635E] mb-1">Лучшая</div>
+                    <div id="finalFastest" class="font-mono-num text-base sm:text-lg font-bold text-[#1F2421] leading-7">—</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="gameOverMenuBtn" type="button" class="btn-secondary sm:w-2/5 py-3.5 px-4 rounded-2xl text-base font-extrabold cursor-pointer">
+                    В меню
+                </button>
+                <button id="restartBtn" type="button" class="btn-tactile sm:w-3/5 py-3.5 px-6 rounded-2xl text-base font-extrabold cursor-pointer">
+                    Попробовать снова
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 3D ВЕКТОРНАЯ ИГРА НА РЕАКЦИЮ «OneVolt»
+         * Собственный перспективный 3D-движок на HTML5 Canvas с векторными гранями,
+         * контурами, падающими тенями, кастомизацией скинов, настройками и Web Audio API.
+         */
+
+        // ==========================================
+        // 1. КАТАЛОГ СКИНОВ И НАСТРОЕК
+        // ==========================================
+        const PHONE_SKINS = {
+            graphite: {
+                id: 'graphite',
+                name: 'Графит',
+                swatch: '#262C29',
+                colors: {
+                    front: '#262C29',
+                    back: '#373F3B',
+                    top: '#4A544F',
+                    bottom: '#2C332F',
+                    left: '#3B433F',
+                    right: '#222724'
+                },
+                buttons: {
+                    front: '#4A544F',
+                    back: '#2C332F',
+                    top: '#5B6660',
+                    bottom: '#222724',
+                    left: '#4A544F',
+                    right: '#222724'
+                }
+            },
+            titanium: {
+                id: 'titanium',
+                name: 'Титан',
+                swatch: '#C5CBD0',
+                colors: {
+                    front: '#B6BDC4',
+                    back: '#D4D9DE',
+                    top: '#E3E7EB',
+                    bottom: '#9AA2AA',
+                    left: '#CDD3D9',
+                    right: '#8D959E'
+                },
+                buttons: {
+                    front: '#D4D9DE',
+                    back: '#9AA2AA',
+                    top: '#EEF1F4',
+                    bottom: '#8D959E',
+                    left: '#D4D9DE',
+                    right: '#8D959E'
+                }
+            },
+            terracotta: {
+                id: 'terracotta',
+                name: 'Терракота',
+                swatch: '#C85A3B',
+                colors: {
+                    front: '#B84E32',
+                    back: '#D16649',
+                    top: '#DF7A5E',
+                    bottom: '#9C3E24',
+                    left: '#C85A3B',
+                    right: '#8B351E'
+                },
+                buttons: {
+                    front: '#2A2D2B',
+                    back: '#1F2421',
+                    top: '#3B403D',
+                    bottom: '#1F2421',
+                    left: '#2A2D2B',
+                    right: '#1F2421'
+                }
+            },
+            olive: {
+                id: 'olive',
+                name: 'Олива',
+                swatch: '#5A6B4C',
+                colors: {
+                    front: '#4D5C40',
+                    back: '#647654',
+                    top: '#758864',
+                    bottom: '#3E4A33',
+                    left: '#5A6B4C',
+                    right: '#343F2B'
+                },
+                buttons: {
+                    front: '#2A2E27',
+                    back: '#1F2421',
+                    top: '#3B4037',
+                    bottom: '#1F2421',
+                    left: '#2A2E27',
+                    right: '#1F2421'
+                }
+            },
+            ceramic: {
+                id: 'ceramic',
+                name: 'Керамика',
+                swatch: '#F6F2E9',
+                colors: {
+                    front: '#1F2421',
+                    back: '#F6F2E9',
+                    top: '#FFFFFF',
+                    bottom: '#DDD6C7',
+                    left: '#EDE7DA',
+                    right: '#CFC7B7'
+                },
+                buttons: {
+                    front: '#D5CEC0',
+                    back: '#B8B0A0',
+                    top: '#EDE7DA',
+                    bottom: '#A8A090',
+                    left: '#D5CEC0',
+                    right: '#A8A090'
+                }
+            }
+        };
+
+        const CABLE_SKINS = {
+            standard: {
+                id: 'standard',
+                name: 'Стандарт',
+                swatch: '#F7F3EA',
+                body: {
+                    front: '#FCFAF6',
+                    frontCharging: '#E8F7EF',
+                    back: '#C9C3B8',
+                    top: '#FFFFFF',
+                    bottom: '#BDB6AA',
+                    left: '#DFD9CE',
+                    right: '#DFD9CE'
+                },
+                collar: {
+                    front: '#E5DFD3',
+                    back: '#B5AEA2',
+                    top: '#F2EDE2',
+                    bottom: '#A8A195',
+                    left: '#CCC5B9',
+                    right: '#CCC5B9'
+                },
+                tip: {
+                    front: '#D8DDD9',
+                    back: '#9AA19C',
+                    top: '#EEF2EF',
+                    bottom: '#878E89',
+                    left: '#B7BDB9',
+                    right: '#B7BDB9'
+                },
+                cordColor: '#F7F3EA',
+                cordHighlight: '#FFFFFF',
+                braided: false
+            },
+            braidedRed: {
+                id: 'braidedRed',
+                name: 'Плетёный красный',
+                swatch: '#C93B2B',
+                body: {
+                    front: '#2C302E',
+                    frontCharging: '#22382D',
+                    back: '#1B1E1D',
+                    top: '#3E4441',
+                    bottom: '#181A19',
+                    left: '#262A28',
+                    right: '#1D201E'
+                },
+                collar: {
+                    front: '#C93B2B',
+                    back: '#8F261A',
+                    top: '#DE4A3A',
+                    bottom: '#7A1F15',
+                    left: '#B33224',
+                    right: '#8F261A'
+                },
+                tip: {
+                    front: '#D8DDD9',
+                    back: '#9AA19C',
+                    top: '#EEF2EF',
+                    bottom: '#878E89',
+                    left: '#B7BDB9',
+                    right: '#B7BDB9'
+                },
+                cordColor: '#C93B2B',
+                cordHighlight: '#F07163',
+                braided: true
+            },
+            industrialYellow: {
+                id: 'industrialYellow',
+                name: 'Индустриальный жёлтый',
+                swatch: '#E5A922',
+                body: {
+                    front: '#E5A922',
+                    frontCharging: '#D4B62A',
+                    back: '#B38012',
+                    top: '#F5C042',
+                    bottom: '#9C6F0E',
+                    left: '#D69B1A',
+                    right: '#B38012'
+                },
+                collar: {
+                    front: '#2A2E2C',
+                    back: '#1A1D1C',
+                    top: '#3B403D',
+                    bottom: '#151716',
+                    left: '#262A28',
+                    right: '#1A1D1C'
+                },
+                tip: {
+                    front: '#D8DDD9',
+                    back: '#9AA19C',
+                    top: '#EEF2EF',
+                    bottom: '#878E89',
+                    left: '#B7BDB9',
+                    right: '#B7BDB9'
+                },
+                cordColor: '#E5A922',
+                cordHighlight: '#FFE082',
+                braided: false
+            },
+            carbon: {
+                id: 'carbon',
+                name: 'Угольный',
+                swatch: '#252927',
+                body: {
+                    front: '#252927',
+                    frontCharging: '#1E3328',
+                    back: '#161918',
+                    top: '#363C39',
+                    bottom: '#121413',
+                    left: '#2B302E',
+                    right: '#181B1A'
+                },
+                collar: {
+                    front: '#1C1F1E',
+                    back: '#111312',
+                    top: '#2C302E',
+                    bottom: '#0E100F',
+                    left: '#222624',
+                    right: '#141716'
+                },
+                tip: {
+                    front: '#D48C56',
+                    back: '#9E6134',
+                    top: '#E8A572',
+                    bottom: '#875129',
+                    left: '#C27B46',
+                    right: '#9E6134'
+                },
+                cordColor: '#252927',
+                cordHighlight: '#555E5A',
+                braided: false
+            }
+        };
+
+        const DESK_SKINS = {
+            warmFelt: {
+                id: 'warmFelt',
+                name: 'Тёплый фетр',
+                swatch: '#E3DDD1',
+                bg: '#EDE8DF',
+                matFill: '#E3DDD1',
+                matStroke: '#CFC7B8',
+                gridStroke: 'rgba(31, 36, 33, 0.08)'
+            },
+            draftingTable: {
+                id: 'draftingTable',
+                name: 'Чертёжный стол',
+                swatch: '#CED8DE',
+                bg: '#DCE4E8',
+                matFill: '#CED8DE',
+                matStroke: '#AEBECA',
+                gridStroke: 'rgba(31, 44, 54, 0.12)'
+            },
+            walnutDesk: {
+                id: 'walnutDesk',
+                name: 'Ореховый стол',
+                swatch: '#B89678',
+                bg: '#DFD3C3',
+                matFill: '#B89678',
+                matStroke: '#8F6F54',
+                gridStroke: 'rgba(46, 31, 20, 0.12)'
+            }
+        };
+
+        const STORAGE_KEYS = {
+            BEST: 'onevolt_best',
+            SKINS: 'onevolt_skins',
+            SETTINGS: 'onevolt_settings'
+        };
+
+        const selectedSkins = Object.assign(
+            { phone: 'graphite', cable: 'standard', desk: 'warmFelt' },
+            JSON.parse(localStorage.getItem(STORAGE_KEYS.SKINS) || '{}')
+        );
+
+        const gameSettings = Object.assign(
+            { sound: true, shake: true, hint: true, vibrate: true },
+            JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS) || '{}')
+        );
+
+        function saveSkins() {
+            localStorage.setItem(STORAGE_KEYS.SKINS, JSON.stringify(selectedSkins));
+        }
+
+        function saveSettings() {
+            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(gameSettings));
+        }
+
+        function triggerHaptic(pattern) {
+            if (gameSettings.vibrate && navigator.vibrate) {
+                try {
+                    navigator.vibrate(pattern);
+                } catch (_) {}
+            }
+        }
+
+        // ==========================================
+        // 2. ЗВУКОВОЙ СИНТЕЗАТОР (WEB AUDIO API)
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = gameSettings.sound;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            setEnabled(val) {
+                this.enabled = Boolean(val);
+                gameSettings.sound = this.enabled;
+                saveSettings();
+                if (this.enabled) this.init();
+                return this.enabled;
+            }
+
+            toggle() {
+                return this.setEnabled(!this.enabled);
+            }
+
+            // Короткое тревожное тиканье при 1%
+            playTick(urgency = 0) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                const freq = 620 + urgency * 340;
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(freq * 0.65, now + 0.045);
+
+                gain.gain.setValueAtTime(0.08 + urgency * 0.05, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.055);
+            }
+
+            // Звук удара штекера о металлический корпус при промахе
+            playMissHit() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(210, now);
+                osc.frequency.exponentialRampToValueAtTime(75, now + 0.14);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+
+            // Фирменный двойной аккорд начала зарядки при попадании
+            playChargeSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 783.99, 1046.5];
+
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    const start = now + idx * 0.055;
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, start);
+
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.linearRampToValueAtTime(0.14, start + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.36);
+                });
+            }
+
+            // Звук выключения телефона при 0%
+            playPowerOff() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.exponentialRampToValueAtTime(110, now + 0.45);
+
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+        }
+
+        // ==========================================
+        // 3. МАТЕМАТИКА 3D-ВЕКТОРНОЙ ПЕРСПЕКТИВЫ
+        // ==========================================
+        function rotatePoint(p, rx, ry, rz) {
+            let { x, y, z } = p;
+
+            if (rx !== 0) {
+                const cosX = Math.cos(rx);
+                const sinX = Math.sin(rx);
+                const y1 = y * cosX - z * sinX;
+                const z1 = y * sinX + z * cosX;
+                y = y1;
+                z = z1;
+            }
+
+            if (ry !== 0) {
+                const cosY = Math.cos(ry);
+                const sinY = Math.sin(ry);
+                const x1 = x * cosY + z * sinY;
+                const z1 = -x * sinY + z * cosY;
+                x = x1;
+                z = z1;
+            }
+
+            if (rz !== 0) {
+                const cosZ = Math.cos(rz);
+                const sinZ = Math.sin(rz);
+                const x1 = x * cosZ - y * sinZ;
+                const y1 = x * sinZ + y * cosZ;
+                x = x1;
+                y = y1;
+            }
+
+            return { x, y, z };
+        }
+
+        // ==========================================
+        // 4. ОСНОВНОЙ ИГРОВОЙ ДВИЖОК И РЕНДЕРЕР
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const sound = new SoundEngine();
+
+        // Элементы интерфейса
+        const hudTop = document.getElementById('hudTop');
+        const hudRound = document.getElementById('hudRound');
+        const hudBest = document.getElementById('hudBest');
+        const menuBestValue = document.getElementById('menuBestValue');
+        const hudReaction = document.getElementById('hudReaction');
+        const reactionBadge = document.getElementById('reactionBadge');
+        const startOverlay = document.getElementById('startOverlay');
+        const skinsOverlay = document.getElementById('skinsOverlay');
+        const settingsOverlay = document.getElementById('settingsOverlay');
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const breakOverlay = document.getElementById('breakOverlay');
+        const breakTimerText = document.getElementById('breakTimerText');
+        const breakProgressBar = document.getElementById('breakProgressBar');
+        const bottomHint = document.getElementById('bottomHint');
+
+        // Состояние игры
+        const STATE = {
+            MENU: 'MENU',
+            SKINS: 'SKINS',
+            SETTINGS: 'SETTINGS',
+            PLAYING: 'PLAYING',
+            BREAK: 'BREAK',
+            GAMEOVER: 'GAMEOVER'
+        };
+
+        let currentState = STATE.MENU;
+        let round = 1;
+        let bestRound = parseInt(localStorage.getItem(STORAGE_KEYS.BEST) || localStorage.getItem('charge1pct_best') || '0', 10);
+        let fastestReactionMs = null;
+
+        // Параметры таймеров
+        let roundDuration = 4.2;
+        let timeLeft = 4.2;
+        let roundStartTimestamp = 0;
+        let breakTimeLeft = 3.0;
+        const BREAK_DURATION = 3.0;
+
+        // Параметры 3D-позы телефона и камеры
+        const phonePose = {
+            x: 0,
+            y: -15,
+            z: 0,
+            rx: 0.62,
+            ry: -0.22,
+            rz: 0.14,
+            targetX: 0,
+            targetY: -15,
+            targetZ: 0,
+            targetRx: 0.62,
+            targetRy: -0.22,
+            targetRz: 0.14,
+            shake: 0
+        };
+
+        // Состояние штекера и кабеля
+        const plugState = {
+            xOffset: 0,
+            maxOffset: 112,
+            speed: 195,
+            direction: 1,
+            phase: 0,
+            insertDepth: 0,
+            targetInsertDepth: 0,
+            recoilOffset: 0,
+            hitCooldown: 0,
+            tolerance: 24
+        };
+
+        let sparks = [];
+        let tickAccumulator = 0;
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function syncBestDisplay() {
+            hudBest.textContent = bestRound;
+            menuBestValue.textContent = bestRound;
+        }
+        syncBestDisplay();
+
+        // ==========================================
+        // 5. НАВИГАЦИЯ МЕЖДУ МЕНЮ, СКИНАМИ, НАСТРОЙКАМИ И ИГРОЙ
+        // ==========================================
+        function hideAllOverlays() {
+            startOverlay.classList.add('hidden');
+            skinsOverlay.classList.add('hidden');
+            settingsOverlay.classList.add('hidden');
+            gameOverOverlay.classList.add('hidden');
+            breakOverlay.classList.add('hidden');
+        }
+
+        function updateBottomHintVisibility() {
+            if (currentState === STATE.PLAYING && gameSettings.hint) {
+                bottomHint.classList.remove('hidden');
+                bottomHint.style.opacity = '1';
+            } else {
+                bottomHint.style.opacity = '0';
+                bottomHint.classList.add('hidden');
+            }
+        }
+
+        function openMainMenu() {
+            currentState = STATE.MENU;
+            hideAllOverlays();
+            hudTop.classList.add('hidden');
+            bottomHint.classList.add('hidden');
+            startOverlay.classList.remove('hidden');
+
+            // Возвращаем спокойную демонстрационную 3D-позу для главного меню
+            timeLeft = roundDuration;
+            plugState.targetInsertDepth = 0;
+            plugState.recoilOffset = 0;
+            phonePose.targetX = 0;
+            phonePose.targetY = -15;
+            phonePose.targetZ = 0;
+            phonePose.targetRx = 0.62;
+            phonePose.targetRy = -0.22;
+            phonePose.targetRz = 0.14;
+            syncBestDisplay();
+        }
+
+        function openSkinsScreen() {
+            currentState = STATE.SKINS;
+            hideAllOverlays();
+            hudTop.classList.add('hidden');
+            bottomHint.classList.add('hidden');
+            skinsOverlay.classList.remove('hidden');
+
+            // Приподнимаем 3D-модель выше нижней панели скинов, чтобы телефон и кабель были полностью видны
+            plugState.targetInsertDepth = 0;
+            plugState.recoilOffset = 0;
+            phonePose.targetX = 0;
+            phonePose.targetY = -75;
+            phonePose.targetZ = 0;
+            phonePose.targetRx = 0.56;
+            phonePose.targetRy = -0.26;
+            phonePose.targetRz = 0.15;
+        }
+
+        function openSettingsScreen() {
+            currentState = STATE.SETTINGS;
+            hideAllOverlays();
+            hudTop.classList.add('hidden');
+            bottomHint.classList.add('hidden');
+            settingsOverlay.classList.remove('hidden');
+            resetRecordArmed = false;
+            resetRecordBtn.textContent = 'Сбросить рекорд';
+            syncSettingsUI();
+        }
+
+        // ==========================================
+        // 6. ЛОГИКА РАУНДОВ И СЛОЖНОСТИ
+        // ==========================================
+        function configureRoundDifficulty(roundNum) {
+            roundDuration = Math.max(1.15, 4.2 * Math.pow(0.89, roundNum - 1));
+            timeLeft = roundDuration;
+
+            plugState.speed = Math.min(680, 195 + (roundNum - 1) * 44);
+            plugState.tolerance = Math.max(16, 25 - (roundNum - 1) * 0.7);
+
+            plugState.direction = Math.random() > 0.5 ? 1 : -1;
+            plugState.xOffset = -plugState.direction * (65 + Math.random() * 40);
+            plugState.insertDepth = 0;
+            plugState.targetInsertDepth = 0;
+            plugState.recoilOffset = 0;
+            plugState.hitCooldown = 0;
+
+            const angleSign = (roundNum % 2 === 0) ? 1 : -1;
+            const spread = Math.min(0.42, 0.18 + roundNum * 0.025);
+            phonePose.targetRx = 0.56 + (Math.sin(roundNum * 1.7) * 0.08);
+            phonePose.targetRy = angleSign * spread;
+            phonePose.targetRz = -angleSign * (0.1 + (roundNum % 3) * 0.04);
+            phonePose.targetX = angleSign * Math.min(35, roundNum * 4);
+            phonePose.targetY = -15;
+            phonePose.targetZ = 0;
+        }
+
+        function startNewGame() {
+            sound.init();
+            round = 1;
+            fastestReactionMs = null;
+            hudRound.textContent = round;
+            reactionBadge.classList.add('hidden');
+            reactionBadge.classList.remove('flex');
+
+            hideAllOverlays();
+            hudTop.classList.remove('hidden');
+
+            configureRoundDifficulty(round);
+            currentState = STATE.PLAYING;
+            updateBottomHintVisibility();
+            roundStartTimestamp = performance.now();
+            tickAccumulator = 0;
+        }
+
+        function triggerInsertAttempt() {
+            if (currentState !== STATE.PLAYING) return;
+            if (plugState.hitCooldown > 0) return;
+
+            const dist = Math.abs(plugState.xOffset);
+
+            if (dist <= plugState.tolerance) {
+                const reactionMs = Math.max(50, Math.round(performance.now() - roundStartTimestamp));
+                if (fastestReactionMs === null || reactionMs < fastestReactionMs) {
+                    fastestReactionMs = reactionMs;
+                }
+
+                hudReaction.textContent = `${reactionMs} мс`;
+                reactionBadge.classList.remove('hidden');
+                reactionBadge.classList.add('flex');
+
+                if (round > bestRound) {
+                    bestRound = round;
+                    localStorage.setItem(STORAGE_KEYS.BEST, String(bestRound));
+                    syncBestDisplay();
+                }
+
+                plugState.xOffset = 0;
+                plugState.targetInsertDepth = 1;
+                phonePose.targetY = -36;
+                phonePose.targetRx = 0.46;
+                if (gameSettings.shake) {
+                    phonePose.shake = 6;
+                }
+
+                spawnSparks(0, 148, 0, '#1E8E5A', 16);
+                sound.playChargeSuccess();
+                triggerHaptic(35);
+
+                currentState = STATE.BREAK;
+                breakTimeLeft = BREAK_DURATION;
+                breakOverlay.classList.remove('hidden');
+                updateBottomHintVisibility();
+            } else {
+                plugState.recoilOffset = 34;
+                plugState.hitCooldown = 0.22;
+                if (gameSettings.shake) {
+                    phonePose.shake = 12;
+                }
+                timeLeft = Math.max(0.05, timeLeft - 0.28);
+
+                spawnSparks(plugState.xOffset, 152, 0, '#D93829', 12);
+                sound.playMissHit();
+                triggerHaptic([45, 30, 45]);
+            }
+        }
+
+        function triggerGameOver() {
+            currentState = STATE.GAMEOVER;
+            timeLeft = 0;
+            phonePose.targetY = -10;
+            phonePose.targetRx = 0.68;
+            sound.playPowerOff();
+            triggerHaptic(90);
+
+            document.getElementById('finalRound').textContent = round;
+            document.getElementById('finalBest').textContent = bestRound;
+            document.getElementById('finalFastest').textContent = fastestReactionMs ? `${fastestReactionMs} мс` : '—';
+
+            breakOverlay.classList.add('hidden');
+            updateBottomHintVisibility();
+            gameOverOverlay.classList.remove('hidden');
+        }
+
+        function spawnSparks(localX, localY, localZ, color, count) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+                const spd = 60 + Math.random() * 140;
+                sparks.push({
+                    x: localX,
+                    y: localY,
+                    z: localZ,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.abs(Math.sin(angle)) * spd * 0.8 + 30,
+                    vz: (Math.random() - 0.5) * spd,
+                    life: 1.0,
+                    color
+                });
+            }
+        }
+
+        // ==========================================
+        // 7. UI СКИНОВ И НАСТРОЕК
+        // ==========================================
+        function renderSkinSelectors() {
+            const phoneList = document.getElementById('phoneSkinList');
+            const cableList = document.getElementById('cableSkinList');
+            const deskList = document.getElementById('deskSkinList');
+
+            phoneList.innerHTML = '';
+            Object.values(PHONE_SKINS).forEach(skin => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'skin-chip rounded-xl px-2.5 py-2 flex items-center gap-2 text-left text-xs font-bold cursor-pointer';
+                btn.dataset.selected = String(selectedSkins.phone === skin.id);
+                btn.innerHTML = `
+                    <span class="w-4 h-4 rounded-md border border-[#1F2421] shrink-0" style="background:${skin.swatch}"></span>
+                    <span class="truncate">${skin.name}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    selectedSkins.phone = skin.id;
+                    saveSkins();
+                    renderSkinSelectors();
+                });
+                phoneList.appendChild(btn);
+            });
+
+            cableList.innerHTML = '';
+            Object.values(CABLE_SKINS).forEach(skin => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'skin-chip rounded-xl px-2.5 py-2 flex items-center gap-2 text-left text-xs font-bold cursor-pointer';
+                btn.dataset.selected = String(selectedSkins.cable === skin.id);
+                btn.innerHTML = `
+                    <span class="w-4 h-4 rounded-full border border-[#1F2421] shrink-0" style="background:${skin.swatch}"></span>
+                    <span class="truncate">${skin.name}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    selectedSkins.cable = skin.id;
+                    saveSkins();
+                    renderSkinSelectors();
+                });
+                cableList.appendChild(btn);
+            });
+
+            deskList.innerHTML = '';
+            Object.values(DESK_SKINS).forEach(skin => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'skin-chip rounded-xl px-2.5 py-2 flex items-center gap-2 text-left text-xs font-bold cursor-pointer';
+                btn.dataset.selected = String(selectedSkins.desk === skin.id);
+                btn.innerHTML = `
+                    <span class="w-4 h-4 rounded-md border border-[#1F2421] shrink-0" style="background:${skin.swatch}"></span>
+                    <span class="truncate">${skin.name}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    selectedSkins.desk = skin.id;
+                    document.body.style.backgroundColor = skin.bg;
+                    saveSkins();
+                    renderSkinSelectors();
+                });
+                deskList.appendChild(btn);
+            });
+        }
+
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundIconOn = document.getElementById('soundIconOn');
+        const soundIconOff = document.getElementById('soundIconOff');
+        const soundLabel = document.getElementById('soundLabel');
+
+        const settingSoundToggle = document.getElementById('settingSoundToggle');
+        const settingShakeToggle = document.getElementById('settingShakeToggle');
+        const settingHintToggle = document.getElementById('settingHintToggle');
+        const settingVibrateToggle = document.getElementById('settingVibrateToggle');
+        const resetRecordBtn = document.getElementById('resetRecordBtn');
+        let resetRecordArmed = false;
+
+        function syncSettingsUI() {
+            const isSoundOn = sound.enabled;
+            soundIconOn.classList.toggle('hidden', !isSoundOn);
+            soundIconOff.classList.toggle('hidden', isSoundOn);
+            soundLabel.textContent = isSoundOn ? 'Звук вкл' : 'Звук выкл';
+
+            settingSoundToggle.dataset.on = String(gameSettings.sound);
+            settingShakeToggle.dataset.on = String(gameSettings.shake);
+            settingHintToggle.dataset.on = String(gameSettings.hint);
+            settingVibrateToggle.dataset.on = String(gameSettings.vibrate);
+        }
+
+        settingSoundToggle.addEventListener('click', () => {
+            sound.toggle();
+            syncSettingsUI();
+        });
+
+        settingShakeToggle.addEventListener('click', () => {
+            gameSettings.shake = !gameSettings.shake;
+            saveSettings();
+            syncSettingsUI();
+        });
+
+        settingHintToggle.addEventListener('click', () => {
+            gameSettings.hint = !gameSettings.hint;
+            saveSettings();
+            syncSettingsUI();
+        });
+
+        settingVibrateToggle.addEventListener('click', () => {
+            gameSettings.vibrate = !gameSettings.vibrate;
+            saveSettings();
+            syncSettingsUI();
+            if (gameSettings.vibrate) triggerHaptic(25);
+        });
+
+        resetRecordBtn.addEventListener('click', () => {
+            if (!resetRecordArmed) {
+                resetRecordArmed = true;
+                resetRecordBtn.textContent = 'Нажмите ещё раз';
+                return;
+            }
+            bestRound = 0;
+            localStorage.setItem(STORAGE_KEYS.BEST, '0');
+            localStorage.removeItem('charge1pct_best');
+            syncBestDisplay();
+            resetRecordArmed = false;
+            resetRecordBtn.textContent = 'Рекорд сброшен';
+        });
+
+        // Привязка кнопок навигации
+        document.getElementById('startBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            startNewGame();
+        });
+
+        document.getElementById('openSkinsBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openSkinsScreen();
+        });
+
+        document.getElementById('closeSkinsBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openMainMenu();
+        });
+
+        document.getElementById('openSettingsBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openSettingsScreen();
+        });
+
+        document.getElementById('closeSettingsBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openMainMenu();
+        });
+
+        document.getElementById('closeSettingsTopBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openMainMenu();
+        });
+
+        document.getElementById('hudMenuBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openMainMenu();
+        });
+
+        document.getElementById('gameOverMenuBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openMainMenu();
+        });
+
+        document.getElementById('restartBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            startNewGame();
+        });
+
+        soundToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sound.toggle();
+            syncSettingsUI();
+        });
+
+        // Клик или касание по холсту запускает попытку подключения
+        canvas.addEventListener('pointerdown', (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            if (currentState === STATE.PLAYING) {
+                triggerInsertAttempt();
+            }
+        });
+
+        // Клавиатура
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Escape') {
+                if (currentState === STATE.SKINS || currentState === STATE.SETTINGS) {
+                    e.preventDefault();
+                    openMainMenu();
+                }
+                return;
+            }
+            if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
+                if (currentState === STATE.PLAYING) {
+                    e.preventDefault();
+                    triggerInsertAttempt();
+                } else if (currentState === STATE.MENU || currentState === STATE.GAMEOVER) {
+                    e.preventDefault();
+                    startNewGame();
+                }
+            }
+        });
+
+        // ==========================================
+        // 8. ПРОЕКЦИЯ 3D В 2D ЭКРАННЫЕ КООРДИНАТЫ
+        // ==========================================
+        function project3D(localPt, shakeVec) {
+            const rot = rotatePoint(localPt, phonePose.rx, phonePose.ry, phonePose.rz);
+
+            const wx = rot.x + phonePose.x + shakeVec.x;
+            const wy = rot.y + phonePose.y + shakeVec.y;
+            const wz = rot.z + phonePose.z;
+
+            const fov = Math.min(width, height) * 1.15;
+            const cameraDist = 660;
+            const depth = Math.max(120, cameraDist - wz);
+            const scale = fov / depth;
+
+            const centerX = width * 0.5;
+            const centerY = height * 0.45;
+
+            return {
+                x: centerX + wx * scale,
+                y: centerY + wy * scale,
+                z: wz,
+                scale
+            };
+        }
+
+        // ==========================================
+        // 9. 3D-ВЕКТОРНАЯ ОТРИСОВКА СЦЕНЫ С УЧЁТОМ СКИНОВ
+        // ==========================================
+        function drawPolygon(pts, fillStyle, strokeStyle = '#1F2421', lineWidth = 2) {
+            if (pts.length < 3) return;
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) {
+                ctx.lineTo(pts[i].x, pts[i].y);
+            }
+            ctx.closePath();
+            if (fillStyle) {
+                ctx.fillStyle = fillStyle;
+                ctx.fill();
+            }
+            if (strokeStyle) {
+                ctx.lineWidth = lineWidth;
+                ctx.strokeStyle = strokeStyle;
+                ctx.lineJoin = 'round';
+                ctx.stroke();
+            }
+        }
+
+        function isFaceVisible(p0, p1, p2) {
+            const dx1 = p1.x - p0.x;
+            const dy1 = p1.y - p0.y;
+            const dx2 = p2.x - p0.x;
+            const dy2 = p2.y - p0.y;
+            return (dx1 * dy2 - dy1 * dx2) > 0;
+        }
+
+        function drawBox3D(cx, cy, cz, w, h, d, colors, shakeVec, outlineWidth = 2) {
+            const hw = w / 2;
+            const hh = h / 2;
+            const hd = d / 2;
+
+            const cornersLocal = [
+                { x: cx - hw, y: cy - hh, z: cz + hd },
+                { x: cx + hw, y: cy - hh, z: cz + hd },
+                { x: cx + hw, y: cy + hh, z: cz + hd },
+                { x: cx - hw, y: cy + hh, z: cz + hd },
+                { x: cx - hw, y: cy - hh, z: cz - hd },
+                { x: cx + hw, y: cy - hh, z: cz - hd },
+                { x: cx + hw, y: cy + hh, z: cz - hd },
+                { x: cx - hw, y: cy + hh, z: cz - hd }
+            ];
+
+            const p = cornersLocal.map(pt => project3D(pt, shakeVec));
+
+            const faces = [
+                { idx: [0, 1, 2, 3], color: colors.front },
+                { idx: [5, 4, 7, 6], color: colors.back },
+                { idx: [4, 5, 1, 0], color: colors.top },
+                { idx: [3, 2, 6, 7], color: colors.bottom },
+                { idx: [4, 0, 3, 7], color: colors.left },
+                { idx: [1, 5, 6, 2], color: colors.right }
+            ];
+
+            const visibleFaces = faces
+                .map(f => {
+                    const poly = f.idx.map(i => p[i]);
+                    const avgZ = poly.reduce((acc, v) => acc + v.z, 0) / 4;
+                    return { poly, color: f.color, avgZ };
+                })
+                .filter(f => isFaceVisible(f.poly[0], f.poly[1], f.poly[2]))
+                .sort((a, b) => a.avgZ - b.avgZ);
+
+            for (const f of visibleFaces) {
+                drawPolygon(f.poly, f.color, '#1F2421', outlineWidth);
+            }
+            return p;
+        }
+
+        function drawDeskEnvironment() {
+            const deskSkin = DESK_SKINS[selectedSkins.desk] || DESK_SKINS.warmFelt;
+            ctx.fillStyle = deskSkin.bg;
+            ctx.fillRect(0, 0, width, height);
+
+            const matW = 440;
+            const matH = 440;
+            const matZ = -38;
+            const zeroShake = { x: 0, y: 0 };
+
+            const savedRx = phonePose.rx;
+            const savedRy = phonePose.ry;
+            const savedRz = phonePose.rz;
+            const savedX = phonePose.x;
+            const savedY = phonePose.y;
+
+            phonePose.rx = 0.68;
+            phonePose.ry = 0;
+            phonePose.rz = 0;
+            phonePose.x = 0;
+            phonePose.y = 10;
+
+            const matCorners = [
+                project3D({ x: -matW / 2, y: -matH / 2, z: matZ }, zeroShake),
+                project3D({ x: matW / 2, y: -matH / 2, z: matZ }, zeroShake),
+                project3D({ x: matW / 2, y: matH / 2, z: matZ }, zeroShake),
+                project3D({ x: -matW / 2, y: matH / 2, z: matZ }, zeroShake)
+            ];
+
+            drawPolygon(matCorners, deskSkin.matFill, deskSkin.matStroke, 2);
+
+            ctx.strokeStyle = deskSkin.gridStroke;
+            ctx.lineWidth = 1.5;
+            for (let gx = -160; gx <= 160; gx += 80) {
+                const pA = project3D({ x: gx, y: -matH / 2, z: matZ }, zeroShake);
+                const pB = project3D({ x: gx, y: matH / 2, z: matZ }, zeroShake);
+                ctx.beginPath();
+                ctx.moveTo(pA.x, pA.y);
+                ctx.lineTo(pB.x, pB.y);
+                ctx.stroke();
+            }
+
+            if (deskSkin.id === 'draftingTable') {
+                for (let gy = -160; gy <= 160; gy += 80) {
+                    const pA = project3D({ x: -matW / 2, y: gy, z: matZ }, zeroShake);
+                    const pB = project3D({ x: matW / 2, y: gy, z: matZ }, zeroShake);
+                    ctx.beginPath();
+                    ctx.moveTo(pA.x, pA.y);
+                    ctx.lineTo(pB.x, pB.y);
+                    ctx.stroke();
+                }
+            }
+
+            phonePose.rx = savedRx;
+            phonePose.ry = savedRy;
+            phonePose.rz = savedRz;
+            phonePose.x = savedX;
+            phonePose.y = savedY;
+        }
+
+        function drawPhoneShadow(shakeVec) {
+            const shadowPts = [
+                project3D({ x: -78, y: -145, z: -26 }, shakeVec),
+                project3D({ x: 88, y: -145, z: -26 }, shakeVec),
+                project3D({ x: 94, y: 158, z: -26 }, shakeVec),
+                project3D({ x: -72, y: 158, z: -26 }, shakeVec)
+            ];
+            drawPolygon(shadowPts, 'rgba(31, 36, 33, 0.14)', null, 0);
+        }
+
+        function drawPhoneScreenContent(shakeVec) {
+            const screenZ = 9.2;
+            const sw = 128;
+            const sh = 266;
+
+            const tl = project3D({ x: -sw / 2, y: -sh / 2, z: screenZ }, shakeVec);
+            const tr = project3D({ x: sw / 2, y: -sh / 2, z: screenZ }, shakeVec);
+            const br = project3D({ x: sw / 2, y: sh / 2, z: screenZ }, shakeVec);
+            const bl = project3D({ x: -sw / 2, y: sh / 2, z: screenZ }, shakeVec);
+
+            const isCharging = currentState === STATE.BREAK;
+            const isDead = currentState === STATE.GAMEOVER;
+
+            let bgColor = '#181C1A';
+            if (isCharging) bgColor = '#123826';
+            if (isDead) bgColor = '#111312';
+
+            drawPolygon([tl, tr, br, bl], bgColor, '#1F2421', 1.5);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(tl.x, tl.y);
+            ctx.lineTo(tr.x, tr.y);
+            ctx.lineTo(br.x, br.y);
+            ctx.lineTo(bl.x, bl.y);
+            ctx.closePath();
+            ctx.clip();
+
+            const center = project3D({ x: 0, y: 0, z: screenZ }, shakeVec);
+            const rightVec = { x: (tr.x - tl.x) / sw, y: (tr.y - tl.y) / sw };
+            const downVec = { x: (bl.x - tl.x) / sh, y: (bl.y - tl.y) / sh };
+
+            ctx.transform(rightVec.x, rightVec.y, downVec.x, downVec.y, center.x, center.y);
+
+            // Остров фронтальной камеры
+            ctx.fillStyle = '#0D0F0E';
+            ctx.beginPath();
+            ctx.roundRect(-22, -sh / 2 + 10, 44, 11, 5.5);
+            ctx.fill();
+
+            if (isDead) {
+                ctx.strokeStyle = '#555C58';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.roundRect(-28, -24, 56, 30, 6);
+                ctx.stroke();
+
+                ctx.fillStyle = '#555C58';
+                ctx.fillRect(28, -15, 4, 12);
+
+                ctx.fillStyle = '#D93829';
+                ctx.fillRect(-23, -19, 6, 20);
+
+                ctx.fillStyle = '#8C9490';
+                ctx.font = '700 13px Manrope, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('0% Заряда', 0, 28);
+            } else if (isCharging) {
+                ctx.strokeStyle = '#29B875';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.roundRect(-34, -38, 68, 36, 8);
+                ctx.stroke();
+
+                ctx.fillStyle = '#29B875';
+                ctx.fillRect(34, -26, 5, 12);
+
+                const fillRatio = 0.25 + (1 - breakTimeLeft / BREAK_DURATION) * 0.7;
+                ctx.fillStyle = '#29B875';
+                ctx.beginPath();
+                ctx.roundRect(-29, -33, 58 * fillRatio, 26, 4);
+                ctx.fill();
+
+                ctx.fillStyle = '#FCFAF6';
+                ctx.beginPath();
+                ctx.moveTo(3, -31);
+                ctx.lineTo(-7, -19);
+                ctx.lineTo(0, -19);
+                ctx.lineTo(-3, -9);
+                ctx.lineTo(8, -21);
+                ctx.lineTo(1, -21);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#A7F3D0';
+                ctx.font = '700 15px Manrope, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Зарядка идет', 0, 22);
+
+                ctx.fillStyle = '#FCFAF6';
+                ctx.font = '700 13px "JetBrains Mono", monospace';
+                ctx.fillText(`Раунд ${round} пройден`, 0, 44);
+            } else {
+                const ratio = currentState === STATE.PLAYING
+                    ? Math.max(0, Math.min(1, timeLeft / roundDuration))
+                    : 0.35;
+                const blink = Math.sin(performance.now() * 0.018) > -0.35;
+
+                ctx.strokeStyle = blink ? '#F24938' : '#9E2A20';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.roundRect(-36, -48, 72, 38, 8);
+                ctx.stroke();
+
+                ctx.fillStyle = blink ? '#F24938' : '#9E2A20';
+                ctx.fillRect(36, -35, 5, 12);
+
+                ctx.fillStyle = '#D93829';
+                ctx.beginPath();
+                ctx.roundRect(-30, -42, 11, 26, 3);
+                ctx.fill();
+
+                ctx.fillStyle = '#FCFAF6';
+                ctx.font = '700 32px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('1%', 0, 26);
+
+                const barW = 92;
+                const barH = 10;
+                ctx.fillStyle = '#2B312E';
+                ctx.beginPath();
+                ctx.roundRect(-barW / 2, 44, barW, barH, 5);
+                ctx.fill();
+
+                ctx.fillStyle = ratio > 0.35 ? '#F24938' : '#FF2A1A';
+                ctx.beginPath();
+                ctx.roundRect(-barW / 2, 44, barW * ratio, barH, 5);
+                ctx.fill();
+
+                const pulseY = Math.sin(performance.now() * 0.014) * 4;
+                ctx.strokeStyle = '#FCFAF6';
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, 74 + pulseY);
+                ctx.lineTo(0, 96 + pulseY);
+                ctx.moveTo(-8, 88 + pulseY);
+                ctx.lineTo(0, 96 + pulseY);
+                ctx.lineTo(8, 88 + pulseY);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        function drawPortAndCable(shakeVec) {
+            const cableSkin = CABLE_SKINS[selectedSkins.cable] || CABLE_SKINS.standard;
+            const phoneBottomY = 142;
+
+            const portW = 28;
+            const portH = 9;
+            const pTL = project3D({ x: -portW / 2, y: phoneBottomY + 0.5, z: portH / 2 }, shakeVec);
+            const pTR = project3D({ x: portW / 2, y: phoneBottomY + 0.5, z: portH / 2 }, shakeVec);
+            const pBR = project3D({ x: portW / 2, y: phoneBottomY + 0.5, z: -portH / 2 }, shakeVec);
+            const pBL = project3D({ x: -portW / 2, y: phoneBottomY + 0.5, z: -portH / 2 }, shakeVec);
+
+            const inZone = Math.abs(plugState.xOffset) <= plugState.tolerance && currentState === STATE.PLAYING;
+            drawPolygon([pTL, pTR, pBR, pBL], inZone ? '#1E8E5A' : '#0B0D0C', '#1F2421', 1.8);
+
+            const tongueTL = project3D({ x: -10, y: phoneBottomY + 0.6, z: 1.5 }, shakeVec);
+            const tongueTR = project3D({ x: 10, y: phoneBottomY + 0.6, z: 1.5 }, shakeVec);
+            const tongueBR = project3D({ x: 10, y: phoneBottomY + 0.6, z: -1.5 }, shakeVec);
+            const tongueBL = project3D({ x: -10, y: phoneBottomY + 0.6, z: -1.5 }, shakeVec);
+            drawPolygon([tongueTL, tongueTR, tongueBR, tongueBL], '#9BA39E', null, 0);
+
+            const gap = (1 - plugState.insertDepth) * 18 + plugState.recoilOffset;
+            const tipY = phoneBottomY + gap - plugState.insertDepth * 9;
+            const plugX = plugState.xOffset;
+
+            if (plugState.insertDepth < 0.95) {
+                drawBox3D(
+                    plugX,
+                    tipY + 6,
+                    0,
+                    20,
+                    12,
+                    6.5,
+                    cableSkin.tip,
+                    shakeVec,
+                    1.6
+                );
+            }
+
+            const bodyLen = 36;
+            const bodyCenterY = tipY + 12 + bodyLen / 2;
+            const bodyColors = Object.assign({}, cableSkin.body, {
+                front: currentState === STATE.BREAK ? cableSkin.body.frontCharging : cableSkin.body.front
+            });
+
+            drawBox3D(
+                plugX,
+                bodyCenterY,
+                0,
+                30,
+                bodyLen,
+                13,
+                bodyColors,
+                shakeVec,
+                2
+            );
+
+            // Светодиод на корпусе штекера
+            const ledZ = 6.7;
+            const ledPts = [
+                project3D({ x: plugX - 5, y: bodyCenterY - 4, z: ledZ }, shakeVec),
+                project3D({ x: plugX + 5, y: bodyCenterY - 4, z: ledZ }, shakeVec),
+                project3D({ x: plugX + 5, y: bodyCenterY + 4, z: ledZ }, shakeVec),
+                project3D({ x: plugX - 5, y: bodyCenterY + 4, z: ledZ }, shakeVec)
+            ];
+            const ledColor = currentState === STATE.BREAK ? '#1E8E5A' : (inZone ? '#29B875' : '#D93829');
+            drawPolygon(ledPts, ledColor, '#1F2421', 1.2);
+
+            // Защитная муфта кабеля
+            const collarY = bodyCenterY + bodyLen / 2 + 6;
+            drawBox3D(
+                plugX,
+                collarY,
+                0,
+                16,
+                12,
+                9,
+                cableSkin.collar,
+                shakeVec,
+                1.8
+            );
+
+            // Гибкий 3D-векторный кабель
+            const cableStart = project3D({ x: plugX, y: collarY + 5, z: 0 }, shakeVec);
+            const cableMid1 = project3D({ x: plugX * 0.75, y: collarY + 65, z: -12 }, shakeVec);
+            const cableEnd = {
+                x: width * 0.5 + plugX * 0.35,
+                y: height + 40
+            };
+
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cableStart.x + 6, cableStart.y + 10);
+            ctx.quadraticCurveTo(cableMid1.x + 8, cableMid1.y + 12, cableEnd.x + 10, cableEnd.y);
+            ctx.strokeStyle = 'rgba(31, 36, 33, 0.14)';
+            ctx.lineWidth = 13;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(cableStart.x, cableStart.y);
+            ctx.quadraticCurveTo(cableMid1.x, cableMid1.y, cableEnd.x, cableEnd.y);
+            ctx.strokeStyle = '#1F2421';
+            ctx.lineWidth = 13;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(cableStart.x, cableStart.y);
+            ctx.quadraticCurveTo(cableMid1.x, cableMid1.y, cableEnd.x, cableEnd.y);
+            ctx.strokeStyle = cableSkin.cordColor;
+            ctx.lineWidth = 9;
+            ctx.stroke();
+
+            // Текстура плетения для скина «Плетёный красный»
+            if (cableSkin.braided) {
+                ctx.save();
+                ctx.setLineDash([5, 6]);
+                ctx.beginPath();
+                ctx.moveTo(cableStart.x, cableStart.y);
+                ctx.quadraticCurveTo(cableMid1.x, cableMid1.y, cableEnd.x, cableEnd.y);
+                ctx.strokeStyle = '#1F2421';
+                ctx.lineWidth = 4.5;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(cableStart.x - 1.5, cableStart.y);
+            ctx.quadraticCurveTo(cableMid1.x - 1.5, cableMid1.y, cableEnd.x - 1.5, cableEnd.y);
+            ctx.strokeStyle = cableSkin.cordHighlight;
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawSmartphone3D(shakeVec) {
+            const phoneSkin = PHONE_SKINS[selectedSkins.phone] || PHONE_SKINS.graphite;
+
+            drawBox3D(
+                0,
+                0,
+                0,
+                144,
+                284,
+                18,
+                phoneSkin.colors,
+                shakeVec,
+                2.2
+            );
+
+            drawBox3D(-73, -55, 0, 3, 28, 6, phoneSkin.buttons, shakeVec, 1.5);
+            drawBox3D(73, -40, 0, 3, 36, 6, phoneSkin.buttons, shakeVec, 1.5);
+
+            drawPhoneScreenContent(shakeVec);
+        }
+
+        function drawSparks(shakeVec) {
+            for (const s of sparks) {
+                const pt = project3D({ x: s.x, y: s.y, z: s.z }, shakeVec);
+                const radius = Math.max(2, 5.5 * s.life * pt.scale);
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+                ctx.fillStyle = s.color;
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#1F2421';
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function drawRoundTimerArc() {
+            if (currentState !== STATE.PLAYING) return;
+
+            const ratio = Math.max(0, Math.min(1, timeLeft / roundDuration));
+            const barWidth = Math.min(320, width - 48);
+            const barHeight = 10;
+            const x = (width - barWidth) / 2;
+            const y = gameSettings.hint ? height - 68 : height - 34;
+
+            ctx.save();
+            ctx.fillStyle = '#FCFAF6';
+            ctx.strokeStyle = '#1F2421';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(x, y, barWidth, barHeight, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            if (ratio > 0.01) {
+                ctx.fillStyle = ratio > 0.35 ? '#D93829' : '#B81D13';
+                ctx.beginPath();
+                ctx.roundRect(x + 2, y + 2, Math.max(4, (barWidth - 4) * ratio), barHeight - 4, 3);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 10. ГЛАВНЫЙ ЦИКЛ ОБНОВЛЕНИЯ И РЕНДЕРА
+        // ==========================================
+        let lastTimestamp = performance.now();
+
+        function update(dt) {
+            const lerpFactor = 1 - Math.exp(-10 * dt);
+            phonePose.x += (phonePose.targetX - phonePose.x) * lerpFactor;
+            phonePose.y += (phonePose.targetY - phonePose.y) * lerpFactor;
+            phonePose.z += (phonePose.targetZ - phonePose.z) * lerpFactor;
+            phonePose.rx += (phonePose.targetRx - phonePose.rx) * lerpFactor;
+            phonePose.ry += (phonePose.targetRy - phonePose.ry) * lerpFactor;
+            phonePose.rz += (phonePose.targetRz - phonePose.rz) * lerpFactor;
+
+            if (phonePose.shake > 0) {
+                phonePose.shake = Math.max(0, phonePose.shake - dt * 45);
+            }
+
+            plugState.insertDepth += (plugState.targetInsertDepth - plugState.insertDepth) * (1 - Math.exp(-18 * dt));
+            if (plugState.recoilOffset > 0) {
+                plugState.recoilOffset = Math.max(0, plugState.recoilOffset - dt * 150);
+            }
+            if (plugState.hitCooldown > 0) {
+                plugState.hitCooldown = Math.max(0, plugState.hitCooldown - dt);
+            }
+
+            for (let i = sparks.length - 1; i >= 0; i--) {
+                const s = sparks[i];
+                s.x += s.vx * dt;
+                s.y += s.vy * dt;
+                s.z += s.vz * dt;
+                s.vy += 180 * dt;
+                s.life -= dt * 2.4;
+                if (s.life <= 0) {
+                    sparks.splice(i, 1);
+                }
+            }
+
+            if (currentState === STATE.MENU || currentState === STATE.SKINS || currentState === STATE.SETTINGS) {
+                plugState.phase += dt * 2.4;
+                plugState.xOffset = Math.sin(plugState.phase) * 75;
+            } else if (currentState === STATE.PLAYING) {
+                plugState.xOffset += plugState.direction * plugState.speed * dt;
+                if (plugState.xOffset >= plugState.maxOffset) {
+                    plugState.xOffset = plugState.maxOffset;
+                    plugState.direction = -1;
+                } else if (plugState.xOffset <= -plugState.maxOffset) {
+                    plugState.xOffset = -plugState.maxOffset;
+                    plugState.direction = 1;
+                }
+
+                timeLeft -= dt;
+
+                const urgency = 1 - Math.max(0, timeLeft / roundDuration);
+                const tickInterval = Math.max(0.14, 0.45 - urgency * 0.3);
+                tickAccumulator += dt;
+                if (tickAccumulator >= tickInterval) {
+                    tickAccumulator = 0;
+                    sound.playTick(urgency);
+                }
+
+                if (timeLeft <= 0) {
+                    triggerGameOver();
+                }
+            } else if (currentState === STATE.BREAK) {
+                breakTimeLeft -= dt;
+
+                if (breakTimeLeft <= 0.65 && plugState.targetInsertDepth > 0) {
+                    plugState.targetInsertDepth = 0;
+                    phonePose.targetY = -15;
+                }
+
+                const clampedBreak = Math.max(0, breakTimeLeft);
+                breakTimerText.textContent = clampedBreak.toFixed(1);
+                breakProgressBar.style.width = `${(clampedBreak / BREAK_DURATION) * 100}%`;
+
+                if (breakTimeLeft <= 0) {
+                    round += 1;
+                    hudRound.textContent = round;
+                    breakOverlay.classList.add('hidden');
+
+                    configureRoundDifficulty(round);
+                    currentState = STATE.PLAYING;
+                    updateBottomHintVisibility();
+                    roundStartTimestamp = performance.now();
+                    tickAccumulator = 0;
+                }
+            }
+        }
+
+        function render() {
+            const shakeVec = (phonePose.shake > 0 && gameSettings.shake)
+                ? {
+                    x: (Math.random() - 0.5) * phonePose.shake,
+                    y: (Math.random() - 0.5) * phonePose.shake
+                }
+                : { x: 0, y: 0 };
+
+            drawDeskEnvironment();
+            drawPhoneShadow(shakeVec);
+            drawSmartphone3D(shakeVec);
+            drawPortAndCable(shakeVec);
+            drawSparks(shakeVec);
+            drawRoundTimerArc();
+        }
+
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
+            lastTimestamp = now;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            const initialDesk = DESK_SKINS[selectedSkins.desk] || DESK_SKINS.warmFelt;
+            document.body.style.backgroundColor = initialDesk.bg;
+            renderSkinSelectors();
+            syncSettingsUI();
+            lastTimestamp = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
